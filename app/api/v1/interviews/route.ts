@@ -7,6 +7,7 @@ import { requireOrgAccess } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { interviewSchema } from "@/lib/validations";
 import { runAi } from "@/lib/ai/service";
+import { getPrompt } from "@/lib/ai/prompts/registry";
 import { criterionEvaluationSchema } from "@/lib/ai/types";
 import { audit } from "@/lib/audit/audit";
 
@@ -42,8 +43,14 @@ export async function POST(req: NextRequest) {
     let generated: string[] = [];
     try {
       const job = input.jobId ? await prisma.job.findUnique({ where: { id: input.jobId } }) : null;
+      const persona = input.persona?.trim().slice(0, 4000);
       const r = await runAi({
         task: "interview_question_generation",
+        ...(persona
+          ? {
+              systemPrompt: `${getPrompt("interview_question_generation").system}\n\nInterviewer persona (adjust tone and focus only; questions must stay job-related, unbiased, and free of protected-characteristic topics):\n${persona}`,
+            }
+          : {}),
         userPrompt: `Interview: ${input.title}\nRole: ${job?.description?.slice(0, 1500) ?? "general"}\nTopics: ${input.topics.join(", ")}\nDifficulty: ${input.difficulty}\nCount: ${input.questionCount}\n\nReturn numbered questions, one per line.`,
         organizationId,
       });
@@ -58,6 +65,10 @@ export async function POST(req: NextRequest) {
         jobId: input.jobId,
         title: input.title,
         mode: input.mode,
+        interviewerName: input.interviewerName?.trim() || null,
+        persona: input.persona?.trim() || null,
+        voiceLanguage: input.voiceLanguage?.trim() || (input.mode === "voice" ? "auto" : null),
+        voiceSpeaker: input.voiceSpeaker?.trim() || null,
         durationMin: input.durationMin,
         difficulty: input.difficulty,
         topics: J(input.topics),
