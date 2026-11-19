@@ -25,10 +25,15 @@ Auth: `talentos_session` httpOnly cookie. Org routes take `?orgId=` (header `x-o
 | POST `/assessments/:id?action=attempt\|submit` | — | Start / auto-grade submit |
 | POST `/assessments/generate` | — | AI question drafts (review gate) |
 | POST `/coding/submit` | — | Sandbox grading (hidden tests stay hidden) |
-| GET/POST `/interviews?orgId=` | recruiter+ | List / create + question pre-generation |
-| POST `/interviews/:id/sessions` | — | Start session (consent recorded) |
-| POST `/interviews/sessions/:sid/message` | — | Adaptive AI reply |
+| GET/POST `/interviews?orgId=` | recruiter+ | List / create + question pre-generation (accepts `interviewerName`, `persona`, `voiceLanguage`, `voiceSpeaker`) |
+| GET/PATCH `/interviews/:id` | recruiter+ | Read / update interview config (persona + voice) |
+| POST `/interviews/:id/sessions` | — | Start session (consent recorded; returns voice config) |
+| POST `/interviews/sessions/:sid/message` | — | Adaptive AI reply (uses the interview persona as the system prompt) |
+| POST `/interviews/sessions/:sid/message/stream` | — | Same reply as SSE: `start` → `token` deltas → `done`/`error` |
 | POST+GET `/interviews/sessions/:sid/complete` | — | Evaluate → criteria + summary + scores |
+| POST `/voice/transcribe` | signed-in | Multipart `audio` + optional `language` / `keyterms` → Sarvam Saaras / Whisper / Deepgram |
+| POST `/voice/synthesize` | signed-in | `{text, voice?, language?, model?, pace?}` → audio bytes (Sarvam Bulbul / ElevenLabs / OpenAI) |
+| POST `/voice/realtime-token` | signed-in | Short-lived JWT + `wss://` URL for the realtime STT proxy (live captions) |
 | GET/POST `/roleplay/scenarios?orgId=` | org member | Scenario CRUD + start + evaluate |
 | POST/GET `/roleplay/sessions/:sid/message` | — | Persona reply / transcript |
 | GET/POST `/showcase?orgId=` | org member | Showcase requests + submissions |
