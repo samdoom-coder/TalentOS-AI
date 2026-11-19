@@ -53,7 +53,8 @@ function applySecurityHeaders(res: NextResponse) {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("X-Frame-Options", "DENY");
-  res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // Voice interviews need the mic on this origin; camera/geolocation stay blocked.
+  res.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
 }
 
 export const config = {
