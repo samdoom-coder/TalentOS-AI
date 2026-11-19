@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db/prisma";
 import { errorResponse, successResponse } from "@/lib/utils";
 import { getSession } from "@/lib/auth/session";
 import { checkRateLimit, rateLimitKey } from "@/lib/security/rate-limit";
+import { FLAGS } from "@/lib/flags/flags";
+import { voiceProviderNames } from "@/lib/voice/voice";
 
 // Session lifecycle for AI text/voice interviews.
 // POST /api/v1/interviews/[id]/sessions -> create + welcome
@@ -61,12 +63,34 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return errorResponse("FORBIDDEN", "You do not have an application for this interview.", 403);
     }
 
+    const interviewerName = interview.interviewerName?.trim() || null;
+    const providers = voiceProviderNames();
+    const voice = {
+      // Without an STT provider there is no voice conversation. TTS can fall
+      // back to the browser voice in the candidate UI.
+      enabled: FLAGS.VOICE_INTERVIEW && interview.mode === "voice" && providers.stt !== "passthrough",
+      mode: interview.mode,
+      language: interview.voiceLanguage?.trim() || process.env.SARVAM_STT_LANGUAGE || "auto",
+      speaker: interview.voiceSpeaker?.trim() || null,
+      providers,
+      // When set, the client uses Sarvam's realtime WebSocket for live captions.
+      realtimeUrl: process.env.VOICE_REALTIME_WS_URL?.trim() || null,
+    };
+
+    console.info(`[interview:session] mode=${interview.mode} voice=${voice.enabled} stt=${providers.stt} tts=${providers.tts}`);
+
     const existing = await prisma.interviewSession.findFirst({
       where: { interviewId: interview.id, candidateId: candidate.id, status: "in_progress" },
       orderBy: { startedAt: "desc" },
     });
     if (existing) {
-      return successResponse({ sessionId: existing.id, welcome: interview.questions[0]?.prompt ?? "Tell me about yourself.", resumed: true });
+      return successResponse({
+        sessionId: existing.id,
+        welcome: interview.questions[0]?.prompt ?? "Tell me about yourself.",
+        resumed: true,
+        interviewerName,
+        voice,
+      });
     }
 
     const created = await prisma.interviewSession.create({
@@ -83,7 +107,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     await prisma.interviewTranscript.createMany({
       data: [
         { sessionId: created.id, speaker: "system", message: "Interview started. Consent recorded." },
-        { sessionId: created.id, speaker: "ai", message: `Welcome! I'm your AI interviewer for "${interview.title}". Let's begin.\n\n${firstQ}` },
+        { sessionId: created.id, speaker: "ai", message: `Welcome! I'm ${interviewerName ?? "your AI interviewer"} for "${interview.title}". Let's begin.\n\n${firstQ}` },
       ],
     });
     await prisma.consentRecord
@@ -92,7 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       })
       .catch(() => undefined);
 
-    return successResponse({ sessionId: created.id, welcome: firstQ, resumed: false }, 201);
+    return successResponse({ sessionId: created.id, welcome: firstQ, resumed: false, interviewerName, voice }, 201);
   } catch (e) {
     if (e instanceof z.ZodError) return errorResponse("VALIDATION_ERROR", "Invalid input.", 400, e.flatten());
     return errorResponse("INTERNAL_ERROR", e instanceof Error ? e.message : "Failed.", 500);
