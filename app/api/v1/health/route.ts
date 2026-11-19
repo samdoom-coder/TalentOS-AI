@@ -2,10 +2,14 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getStorage } from "@/lib/storage/storage";
 import { getQueueHealth } from "@/lib/queue/queue";
+import { voiceProviderNames } from "@/lib/voice/voice";
+import { getProvider } from "@/lib/ai/service";
 
 // Liveness + dependency checks for Docker HEALTHCHECK / uptime monitors.
 // Always 200 with per-check status (never 500 on degraded — orchestrators
 // distinguish via `ok:false`).
+export const dynamic = "force-dynamic";
+
 export async function GET(_req: NextRequest) {
   const checks: Record<string, { ok: boolean; latencyMs?: number; detail?: string }> = {};
   async function timed<T>(name: string, fn: () => Promise<T>) {
@@ -29,5 +33,14 @@ export async function GET(_req: NextRequest) {
     }
   });
   const ok = checks.db?.ok !== false;
-  return Response.json({ ok, version: process.env.npm_package_version ?? "0.1.0", checks, now: new Date().toISOString() }, { status: 200 });
+  return Response.json(
+    {
+      ok,
+      version: process.env.npm_package_version ?? "0.1.0",
+      checks,
+      providers: { ai: getProvider().name, ...voiceProviderNames() },
+      now: new Date().toISOString(),
+    },
+    { status: 200 }
+  );
 }
