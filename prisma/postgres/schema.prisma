@@ -572,6 +572,12 @@ model Interview {
   jobId          String?
   title          String
   mode           String   @default("text") // text | voice
+  // Recruiter-configurable interviewer identity. `persona` is appended to the
+  // audited interview_reply system prompt; voice* configure the Sarvam/Bulbul voice.
+  interviewerName String?
+  persona         String?
+  voiceLanguage   String?
+  voiceSpeaker    String?
   durationMin    Int      @default(15)
   difficulty     String   @default("medium")
   topics         String?
