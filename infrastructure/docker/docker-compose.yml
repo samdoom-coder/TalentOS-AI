@@ -16,6 +16,7 @@ services:
       EXECUTION_PROVIDER: ${EXECUTION_PROVIDER:-judge0}
       STORAGE_PROVIDER: local
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      VOICE_REALTIME_WS_URL: ${VOICE_REALTIME_WS_URL:-ws://localhost:3001}
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +50,23 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+
+  voice:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+    command: ["npx", "tsx", "scripts/voice-realtime-server.ts"]
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET to 32+ random chars}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_API_SUBSCRIPTION_KEY: ${SARVAM_API_SUBSCRIPTION_KEY:-}
+      VOICE_WS_PORT: "3001"
+      VOICE_ALLOWED_ORIGINS: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
 
   postgres:
     image: postgres:16-alpine
