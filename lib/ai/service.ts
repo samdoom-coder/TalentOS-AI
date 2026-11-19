@@ -3,6 +3,7 @@ import { J } from "@/lib/db/json";
 import type { AiCompletionOptions, AiProvider, AiTask } from "./types";
 import { MockProvider } from "./providers/mock";
 import { AnthropicProvider, GeminiProvider, OpenAIProvider } from "./providers/remote";
+import { SarvamProvider } from "./providers/sarvam";
 import { getPrompt } from "./prompts/registry";
 
 /**
@@ -12,7 +13,11 @@ import { getPrompt } from "./prompts/registry";
  * `fallback:mock` — scoring paths must never fabricate results on provider failure.
  */
 export function getProvider(name?: string): AiProvider {
-  const selected = (name ?? process.env.AI_PROVIDER ?? "mock").toLowerCase();
+  const configured = name ?? process.env.AI_PROVIDER;
+  // Explicit AI_PROVIDER wins. If it is blank/unset but a Sarvam key exists, use
+  // Sarvam for the LLM too (the same key already powers STT/TTS).
+  const sarvamConfigured = Boolean(process.env.SARVAM_API_KEY?.trim() || process.env.SARVAM_API_SUBSCRIPTION_KEY?.trim());
+  const selected = (configured?.trim() || (sarvamConfigured ? "sarvam" : "mock")).toLowerCase();
   switch (selected) {
     case "openai":
       return new OpenAIProvider();
@@ -20,6 +25,8 @@ export function getProvider(name?: string): AiProvider {
       return new AnthropicProvider();
     case "gemini":
       return new GeminiProvider();
+    case "sarvam":
+      return new SarvamProvider();
     case "local":
       return new MockProvider(); // LocalModelProvider slot: plug Ollama/vLLM here
     default:
@@ -40,6 +47,9 @@ const COST_PER_1K: Record<string, number> = {
   openai: 0.0006,
   anthropic: 0.003,
   gemini: 0.0004,
+  // Sarvam bills in INR on its own dashboard; token usage is still recorded in
+  // ai_runs for auditability, but we don't fabricate a USD conversion here.
+  sarvam: 0,
   mock: 0,
 };
 
@@ -62,11 +72,11 @@ export async function runAi(input: RunAiInput) {
 
   try {
     const result = await withRetry(() => attempt(primary), 2);
-    await recordRun(input, prompt.version, result, "succeeded");
+    await recordAiRun(input, prompt.version, result, "succeeded");
     return result;
   } catch (err) {
     const message = err instanceof Error ? err.message : "AI provider failed";
-    await recordRun(
+    await recordAiRun(
       input,
       prompt.version,
       { provider: primary.name, model: input.model ?? "unknown", tokensIn: 0, tokensOut: 0, latencyMs: Date.now() - started },
@@ -78,7 +88,7 @@ export async function runAi(input: RunAiInput) {
     // fabricating scores. Never enable by default in production.
     if (input.allowFallback === true && primary.name !== "mock") {
       const fallback = await attempt(new MockProvider());
-      await recordRun(input, prompt.version, { ...fallback, provider: `fallback:${fallback.provider}` }, "succeeded");
+      await recordAiRun(input, prompt.version, { ...fallback, provider: `fallback:${fallback.provider}` }, "succeeded");
       return fallback;
     }
     throw new Error(message);
@@ -101,7 +111,7 @@ async function withRetry<T>(fn: () => Promise<T>, retries: number): Promise<T> {
   throw last;
 }
 
-async function recordRun(
+export async function recordAiRun(
   input: RunAiInput,
   promptVersion: string,
   result: { provider: string; model: string; tokensIn: number; tokensOut: number; latencyMs: number; text?: string; json?: unknown },

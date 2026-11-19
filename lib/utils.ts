@@ -28,6 +28,7 @@ export type ApiErrorCode =
   | "CONFLICT"
   | "RATE_LIMITED"
   | "AI_FAILED"
+  | "NOT_CONFIGURED"
   | "INTERNAL_ERROR";
 
 export function errorResponse(code: ApiErrorCode, message: string, status = 400, details?: unknown) {

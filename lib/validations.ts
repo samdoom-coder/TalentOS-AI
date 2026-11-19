@@ -98,6 +98,25 @@ export const interviewSchema = z.object({
   topics: z.array(z.string()).default([]),
   questionCount: z.number().default(5),
   criteria: z.array(z.string()).default(["Technical Knowledge", "Communication", "Problem Solving"]),
+  /** Recruiter-defined interviewer persona, appended to the audited system prompt. */
+  interviewerName: z.string().max(80).optional(),
+  persona: z.string().max(4000).optional(),
+  /** BCP-47 code for Sarvam STT/TTS, or "auto" for STT language detection. */
+  voiceLanguage: z.string().max(20).optional(),
+  /** Sarvam Bulbul speaker id (e.g. shubh, priya, simran_en_customer). */
+  voiceSpeaker: z.string().max(100).optional(),
+});
+
+export const interviewUpdateSchema = z.object({
+  title: z.string().min(3).max(200).optional(),
+  mode: z.enum(["text", "voice"]).optional(),
+  durationMin: z.number().min(5).max(180).optional(),
+  difficulty: z.string().max(40).optional(),
+  status: z.enum(["draft", "published", "closed", "archived"]).optional(),
+  interviewerName: z.string().max(80).nullable().optional(),
+  persona: z.string().max(4000).nullable().optional(),
+  voiceLanguage: z.string().max(20).nullable().optional(),
+  voiceSpeaker: z.string().max(100).nullable().optional(),
 });
 
 export const moveStageSchema = z.object({
