@@ -34,7 +34,14 @@ function LoginForm() {
       setError(json.error?.message ?? "Sign in failed.");
       return;
     }
-    router.push(json.data.role === "candidate" && !json.data.orgId ? "/candidate" : next);
+    // Honor a same-site `next` (e.g. a candidate interview link) for every role;
+    // otherwise send candidates to their portal and staff to the dashboard.
+    const dest = next !== "/dashboard"
+      ? next
+      : json.data.role === "candidate" && !json.data.orgId
+        ? "/candidate"
+        : "/dashboard";
+    router.push(dest);
     router.refresh();
   }
 
