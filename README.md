@@ -18,12 +18,43 @@ Demo logins (password `password123`):
 - Recruiter: `ava@acme.ai`
 - Candidate: `candidate@example.com`
 
+## Sarvam AI (LLM + voice)
+
+One `SARVAM_API_KEY` powers the interviewer LLM (Sarvam-M), speech-to-text (Saaras),
+and text-to-speech (Bulbul):
+
+```bash
+SARVAM_API_KEY="sk_..."
+FEATURE_VOICE_INTERVIEW="true"
+# optional: leave blank to auto-select Sarvam when the key is present
+AI_PROVIDER="sarvam"
+```
+
+Interviews created with mode **voice** get a hands-free conversation UI with
+**live captions**: Sarvam realtime STT streams your words as you speak, the AI
+reply streams token-by-token, and Bulbul speech starts on the first completed
+sentence. TTS sentences are prefetched in parallel, the AI caption reveals in
+sync with the voice, and you can **interrupt Meera just by talking**. Short
+voice commands (`repeat`, `skip`, `clarify`, `pause`) are handled locally.
+Recruiters can set the interviewer name/persona (system prompt). See
+[`docs/sarvam.md`](docs/sarvam.md).
+
+Realtime captions need the small WebSocket proxy:
+
+```bash
+npm run voice:realtime       # port 3001 (or VOICE_WS_PORT)
+# expose it over TLS, then:
+VOICE_REALTIME_WS_URL="wss://voice.example.com"
+```
+
+Without that URL, voice falls back to record-then-transcribe.
+
 ## What works in the MVP
 
 Auth + orgs + RBAC · recruiter dashboard · candidate portal · job creation with AI draft ·
 public job pages + application form · resume upload → async parse → skill/experience extraction →
 explainable CV evaluation · ATS kanban + table · assessment builder + candidate flow + auto-grading ·
-AI text interviews (adaptive) + transcript + evaluation · role-play engine · showcase requests ·
+AI text/voice interviews (adaptive, recruiter-configurable persona) + transcript + evaluation · role-play engine · showcase requests ·
 coding sandbox (JS) with Judge0-ready interface · search/filters + talent pool + comparison +
 timeline · templates + queued email + notifications · scheduling slots · analytics (funnel,
 time-to-hire, AI cost) · audit logs · webhooks · admin · exports · feature flags.
@@ -39,7 +70,7 @@ docker compose up --build
 # rate-limit keys use the first forwarded address.
 ```
 
-Swap seams without touching callers: `getProvider()` (OpenAI/Anthropic/Gemini/local),
+Swap seams without touching callers: `getProvider()` (Sarvam/OpenAI/Anthropic/Gemini/local),
 `getStorage()` (S3/R2/GCS), queue (`BullMQQueue`), search/vector providers, STT/TTS.
 
 ## Project structure
