@@ -47,6 +47,12 @@
 - **AI abstraction**: `AiProvider` interface + `runAi()` central runner. All runs logged
   to `ai_runs` (provider, model, prompt version, tokens, latency, cost, status) with
   retry + explicit mock fallback. Prompts live only in `lib/ai/prompts/registry.ts`.
+  Providers: Sarvam (`sarvam-105b` / `sarvam-105b-conversations`), OpenAI, Anthropic,
+  Gemini, local/mock. Interview personas are recruiter data appended by
+  `lib/ai/prompts/interviewer.ts`; the audited baseline + safety rules always remain.
+- **Voice**: `STTProvider` / `TTSProvider` seams in `lib/voice/voice.ts`, auto-selecting
+  Sarvam Saaras/Bulbul when `SARVAM_API_KEY` is set (overridable per deployment).
+  `POST /voice/transcribe` and `/voice/synthesize` keep keys server-side.
 - **Async everything slow**: `lib/queue` mirrors BullMQ; dev runs in-process,
   production uses the Redis-backed worker. Resume pipeline: upload → storage → queue →
   extract → parse → skills → AI evaluate → scores/evidence → notify/webhook.
